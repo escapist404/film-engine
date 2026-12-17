@@ -76,7 +76,7 @@ def _alignment_units(word, overrides=None):
     if overrides and text in overrides:
         text = overrides[text]
     else:
-        text = re.sub(r"\b([A-Z]{2,})(?=-\d)", lambda m: " ".join(m.group(1)), text)
+        text = re.sub(r"\b([A-Z]{2,})-(\d+)\b", lambda m: " ".join(m.group(1)) + " " + m.group(2), text)
         text = re.sub(r"\b([A-Z]{2,})s\b", lambda m: " ".join(m.group(1)) + " s", text)
     units = re.findall(r"[A-Z]+(?:'[A-Z]+)*", _expand_numbers(text).upper())
     if not units:
