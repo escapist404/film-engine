@@ -13,6 +13,12 @@ FORBIDDEN_PATTERNS = (
     re.compile(r"\bVLMs\b"),
     re.compile(r"regain_studio"),
     re.compile(r"\bfrom pipeline\.(audio|blender|tools|preview)\b"),
+    re.compile(r"m1_voice"),
+    re.compile(r"supertonic-3"),
+    re.compile(r"wav2vec2-base-960h"),
+    re.compile(r"RFM_PROFILES_PATH"),
+    re.compile(r"lab_finish"),
+    re.compile(r"\bFranka\b"),
 )
 
 

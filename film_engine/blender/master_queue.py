@@ -16,6 +16,7 @@ from film_engine.tools.render_spec import (  # noqa: E402
     act_plate_frames,
     add_render_args,
     checked_motion_profiles,
+    motion_profiles_env,
     resolve_scene_selector,
     spec_from_args,
 )
@@ -143,7 +144,7 @@ def main() -> None:
     pipeline, spec = spec_from_args(args)
     profiles = checked_motion_profiles(pipeline)
     if profiles is not None:
-        os.environ["RFM_PROFILES_PATH"] = str(profiles)
+        os.environ[motion_profiles_env(pipeline)] = str(profiles)
     tasks = build_tasks(args.acts, pipeline, spec.fps, args.chunk_size)
     gpus = [int(g) for g in args.gpus.split(",") if g.strip()]
     if not gpus or args.workers_per_gpu < 1:

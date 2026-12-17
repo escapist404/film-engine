@@ -13,16 +13,17 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from scipy.io import wavfile
 
-from film_engine.audio.m1_voice import ALIGNER, align, synthesize  # noqa: E402
+from film_engine.audio.speech import align, aligner_id, synthesize  # noqa: E402
 from film_engine.audio.recording import read_take  # noqa: E402
 from film_engine.audio.timeline import frames_for_ms, timeline_data  # noqa: E402
 from film_engine.tools.render_spec import DEFAULT_CONFIG, load_pipeline, motion_knots, resolve_events  # noqa: E402
 
 
-def process_clip(cue, script, paths, sr, speed, *, pronunciations=None, alignment_overrides=None):
+def process_clip(
+    cue, script, paths, sr, speed, *,
+    pronunciations=None, alignment_overrides=None, aligner_cfg=None, tts_cfg=None,
+):
     """Keep the prior take cache. Never use a first-occurrence dictionary for CTC."""
-    if "recording_sha256" not in cue and script["engine"] != "supertonic-3":
-        raise ValueError(f"Unsupported speech engine {script['engine']!r}")
     cache, models = paths["audio_cache"], paths["audio_models"]
     cache.mkdir(parents=True, exist_ok=True)
     text = cue["text"]
@@ -41,16 +42,20 @@ def process_clip(cue, script, paths, sr, speed, *, pronunciations=None, alignmen
             for k, v in (pronunciations or {}).items():
                 spoken = spoken.replace(k, v)
             spoken = spoken.replace("—", ", ").replace("–", " ")
-            synthesize(spoken, voice, lang, speed, path, models, sr)
+            synthesize(
+                spoken, voice, lang, speed, path, models, sr,
+                tts_cfg=tts_cfg, engine=script.get("engine"),
+            )
         rate, pcm = wavfile.read(path)
         if rate != sr or pcm.dtype != np.int16 or pcm.ndim != 1 or not pcm.size:
             raise ValueError(f"Invalid cached mono take {path}")
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
     meta = path.with_suffix(".ctc.json")
     timing = json.loads(meta.read_text()) if meta.is_file() else {}
-    if (timing.get("aligner"), timing.get("waveHash"), timing.get("text")) != (ALIGNER, digest, text):
-        timing = {"aligner": ALIGNER, "waveHash": digest, "text": text,
-                  "words": align(text, pcm, sr, models, overrides=alignment_overrides)}
+    expected_aligner = aligner_id(aligner_cfg)
+    if (timing.get("aligner"), timing.get("waveHash"), timing.get("text")) != (expected_aligner, digest, text):
+        timing = {"aligner": expected_aligner, "waveHash": digest, "text": text,
+                  "words": align(text, pcm, sr, models, aligner_cfg=aligner_cfg, overrides=alignment_overrides)}
         meta.write_text(json.dumps(timing, indent=2, ensure_ascii=False))
     return pcm, timing
 
@@ -87,7 +92,10 @@ def stamp_words(raw, start, scene_start, end, fps):
     return words, first_hit
 
 
-def build_track(script, paths, sr, *, pronunciations=None, alignment_overrides=None):
+def build_track(
+    script, paths, sr, *,
+    pronunciations=None, alignment_overrides=None, aligner_cfg=None, tts_cfg=None,
+):
     fps = script["fps"]
     mono = np.zeros(round(script["total_frames"] * sr / fps), dtype=np.float32)
     timeline = {}
@@ -120,6 +128,7 @@ def build_track(script, paths, sr, *, pronunciations=None, alignment_overrides=N
                 take, alignment = process_clip(
                     cue, script, paths, sr, speed,
                     pronunciations=pronunciations, alignment_overrides=alignment_overrides,
+                    aligner_cfg=aligner_cfg, tts_cfg=tts_cfg,
                 )
                 if offset + len(take) <= round(limit * sr / fps):
                     break
@@ -162,12 +171,15 @@ def generate(pipeline):
     audio_cfg = pipeline.get("audio", {})
     pronunciations = audio_cfg.get("pronunciations", script.get("pronunciations", {}))
     alignment_overrides = audio_cfg.get("alignment_overrides", script.get("alignment_overrides", {}))
+    aligner_cfg = audio_cfg.get("aligner", {})
+    tts_cfg = audio_cfg.get("tts", {})
     mono, voice = build_track(
         script, paths, sr,
         pronunciations=pronunciations, alignment_overrides=alignment_overrides,
+        aligner_cfg=aligner_cfg, tts_cfg=tts_cfg,
     )
     data = timeline_data(script, voice)
-    data["aligner"] = ALIGNER
+    data["aligner"] = aligner_id(aligner_cfg)
     data["events"] = resolve_events(pipeline, data)
     data["motion"] = {s["id"]: motion_knots(s, data["events"]) for s in pipeline["scenes"]}
     build = paths["audio_build"]

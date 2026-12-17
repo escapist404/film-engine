@@ -90,9 +90,12 @@ def main() -> None:
         def evaluate(t: float) -> None:
             scene.frame_set(int(t), subframe=t % 1)
 
-    if blender_cfg.get("hardware_finish"):
-        from lab_finish import apply_finish
-        apply_finish(scene, hardware_only=True)
+    hooks = blender_cfg.get("post_build") or []
+    if isinstance(hooks, dict):
+        hooks = [hooks]
+    for hook in hooks:
+        hook_mod = importlib.import_module(hook["module"])
+        getattr(hook_mod, hook.get("entry", "apply"))(scene, **hook.get("kwargs", {}))
     r = scene.render
     r.resolution_x, r.resolution_y, r.resolution_percentage = args.width, args.height, 100
     r.image_settings.file_format = "PNG"

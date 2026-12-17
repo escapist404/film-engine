@@ -1,10 +1,11 @@
-"""Offline Supertonic synthesis and waveform-based English word alignment."""
+"""Configurable offline speech alignment and pluggable TTS synthesis."""
 from __future__ import annotations
 
 import json
 import re
 from functools import lru_cache
 from math import gcd
+from typing import Callable
 
 import numpy as np
 import onnxruntime as ort
@@ -14,26 +15,41 @@ from scipy.signal import resample_poly
 from scipy.special import softmax
 
 # A changed decoder or acoustic boundary rule invalidates timings, not the takes.
-ALIGNER = "wav2vec2-base-960h/ctc-viterbi-energy-v2"
+ALIGNER_VERSION = "ctc-viterbi-energy-v2"
 CTC_SR = 16000
 CTC_STEP = 320 / CTC_SR
 
+TTS_BACKENDS: dict[str, Callable] = {}
 
-@lru_cache(maxsize=1)
-def _tts(directory):
+
+def register_tts_backend(name: str, fn: Callable) -> None:
+    """Register a pluggable TTS backend handler."""
+    TTS_BACKENDS[name] = fn
+
+
+def aligner_id(aligner_cfg: dict | None = None) -> str:
+    """Build the cache-key aligner identifier from the project's aligner config."""
+    model = (aligner_cfg or {}).get("model")
+    if not model:
+        raise ValueError("Missing audio.aligner.model in pipeline spec")
+    return f"{model}/{ALIGNER_VERSION}"
+
+
+@lru_cache(maxsize=2)
+def _load_supertonic(directory, model_name: str):
     from supertonic import TTS
-    return TTS(model="supertonic-3", model_dir=directory / "supertonic-3",
+    return TTS(model=model_name, model_dir=directory / model_name,
                auto_download=False, intra_op_num_threads=4, inter_op_num_threads=1)
 
 
-@lru_cache(maxsize=1)
-def _recognizer(directory):
-    folder = directory / "wav2vec2-base-960h"
+@lru_cache(maxsize=4)
+def _recognizer(directory, model_name: str, onnx_rel: str, vocab_rel: str):
+    folder = directory / model_name
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 4
-    recognizer = ort.InferenceSession(str(folder / "onnx" / "model_quantized.onnx"), opts,
-                                     providers=["CPUExecutionProvider"])
-    return recognizer, json.loads((folder / "vocab.json").read_text())
+    recognizer = ort.InferenceSession(str(folder / onnx_rel), opts,
+                                      providers=["CPUExecutionProvider"])
+    return recognizer, json.loads((folder / vocab_rel).read_text())
 
 
 def _ctc_path(logits, labels, blank):
@@ -125,9 +141,18 @@ def _refine_edges(words, x, sr):
     return words
 
 
-def align(text, pcm, sr, models, overrides=None):
+def align(text, pcm, sr, models, *, aligner_cfg=None, overrides=None):
     """Force-align the actual stored PCM. Return ordered tokens, even for repeats."""
-    recognizer, vocab = _recognizer(models)
+    cfg = aligner_cfg or {}
+    model_name = cfg.get("model")
+    if not model_name:
+        raise ValueError("Missing audio.aligner.model in pipeline spec")
+    recognizer, vocab = _recognizer(
+        models,
+        model_name,
+        cfg.get("onnx", "onnx/model_quantized.onnx"),
+        cfg.get("vocab", "vocab.json"),
+    )
     x = pcm.astype(np.float64) / 32768
     divisor = gcd(sr, CTC_SR)
     signal = resample_poly(x, CTC_SR // divisor, sr // divisor).astype(np.float32)
@@ -164,11 +189,14 @@ def align(text, pcm, sr, models, overrides=None):
     return _refine_edges(result, x, sr)
 
 
-def synthesize(spoken, voice, lang, speed, dest, models, sr):
-    tts = _tts(models)
-    np.random.seed(47)
+def _supertonic_synthesize(spoken, voice, lang, speed, dest, models, sr, tts_cfg):
+    model_name = (tts_cfg or {}).get("model") or (tts_cfg or {}).get("engine")
+    if not model_name:
+        raise ValueError("Missing audio.tts.model in pipeline spec")
+    tts = _load_supertonic(models, model_name)
+    np.random.seed(int((tts_cfg or {}).get("seed", 47)))
     wave, duration = tts.synthesize(_expand_numbers(spoken), tts.get_voice_style(voice),
-                                    total_steps=8, speed=speed, lang=lang)
+                                    total_steps=int((tts_cfg or {}).get("steps", 8)), speed=speed, lang=lang)
     native = wave[0, :int(duration.item() * tts.sample_rate)]
     active = np.flatnonzero(np.abs(native) > .001)
     if not len(active):
@@ -184,3 +212,16 @@ def synthesize(spoken, voice, lang, speed, dest, models, sr):
         raise ValueError(f"No voiced samples above the level threshold for {spoken!r}")
     gain = min(.105 / np.sqrt(np.mean(voiced ** 2)), .85 / np.max(np.abs(samples)))
     wavfile.write(str(dest), sr, np.rint(samples * gain * 32767).astype(np.int16))
+
+
+register_tts_backend("supertonic", _supertonic_synthesize)
+
+
+def synthesize(spoken, voice, lang, speed, dest, models, sr, *, tts_cfg=None, engine=None):
+    cfg = dict(tts_cfg or {})
+    if engine and "engine" not in cfg:
+        cfg["engine"] = engine
+    backend = cfg.get("backend") or engine
+    if backend not in TTS_BACKENDS:
+        raise ValueError(f"Unsupported or unregistered TTS backend {backend!r}")
+    TTS_BACKENDS[backend](spoken, voice, lang, speed, dest, models, sr, cfg)

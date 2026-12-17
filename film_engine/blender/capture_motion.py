@@ -1,4 +1,4 @@
-"""Measure the *active* Blender camera and Franka links for the Foley pass.
+"""Measure the *active* Blender camera and articulated arm links for the Foley pass.
 
 The independent variable is the global edit tick. Fractional ticks are kept
 when the render runs at a different rate. The samples describe joint motion,
@@ -8,7 +8,7 @@ import json
 import math
 from bpy_extras.object_utils import world_to_camera_view
 
-_DEFAULT_JAW_Y0_M = 0.0306011 - 0.023903315886855125
+_DEFAULT_JAW_LINKAGE = (0.006697784113144875, 0.0376, -0.043)
 
 
 class MotionCapture:
@@ -16,13 +16,17 @@ class MotionCapture:
         self.scene = scene
         self.options = clock.pipeline["audit"]["motion_capture"]
         self.origin = clock.scene["start_frame"] - clock.scene["lead_in_frames"]
+        mount_suffix = self.options.get("mount_suffix", "_hand_mount")
+        joint_prefix = self.options.get("joint_prefix", "_j")
+        joint_count = int(self.options.get("joint_count", 7))
+        jaw_suffix = self.options.get("jaw_suffix", "_L_ok_hinge")
         self.arms = {}
         for ob in scene.objects:
-            if not ob.name.endswith("_hand_mount"):
+            if not ob.name.endswith(mount_suffix):
                 continue
-            name = ob.name.removesuffix("_hand_mount")
-            hinges = [scene.objects.get(f"{name}_j{i}") for i in range(1, 8)]
-            jaw = scene.objects.get(name + "_L_ok_hinge")
+            name = ob.name.removesuffix(mount_suffix)
+            hinges = [scene.objects.get(f"{name}{joint_prefix}{i}") for i in range(1, joint_count + 1)]
+            jaw = scene.objects.get(name + jaw_suffix)
             if not all(hinges) or jaw is None:
                 continue
             alias = self.options.get("aliases", {}).get(name, name)
@@ -53,13 +57,15 @@ class MotionCapture:
                    resolution=[render.resolution_x, render.resolution_y],
                    pixel_aspect=[render.pixel_aspect_x, render.pixel_aspect_y])
         scale, limit = self.options["pan_scale"], self.options["pan_limit"]
-        jaw_y0 = float(self.options.get("jaw_y0_m", _DEFAULT_JAW_Y0_M))
+        linkage = self.options.get("jaw_linkage", _DEFAULT_JAW_LINKAGE)
+        jaw_y0 = float(self.options.get("jaw_y0_m", linkage[0]))
+        jaw_cos, jaw_sin = float(linkage[1]), float(linkage[2])
         for name, (mount, axes, jaw) in self.arms.items():
             pos = mount.matrix_world.translation
             ndc = world_to_camera_view(self.scene, camera, pos)
             th = jaw.rotation_euler.x
-            # Forward model of the parallel linkage used by theta_for_gap.
-            gap = 2 * (jaw_y0 + .0376*math.cos(th) - .043*math.sin(th))
+            # Forward model of the parallel linkage used by jaw gap kinematics.
+            gap = 2 * (jaw_y0 + jaw_cos * math.cos(th) + jaw_sin * math.sin(th))
             row["arms"][name] = dict(
                 q=[round(x.rotation_euler.z, 9) for x in axes],
                 gap_mm=round(gap * 1000, 6), distance_m=round((pos-eye).length, 7),

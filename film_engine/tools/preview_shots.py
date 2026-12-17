@@ -13,8 +13,8 @@ import sys
 
 from film_engine.blender.master_queue import ENGINE_BLENDER_DIR, ENGINE_ROOT, blender_cmd  # noqa: E402
 from film_engine.tools.render_spec import (  # noqa: E402
-    act_plate_frames, add_render_args, checked_motion_profiles, resolve_events, resolve_scene_selector,
-    scale_frames, shot_windows, spec_from_args,
+    act_plate_frames, add_render_args, checked_motion_profiles, motion_profiles_env,
+    resolve_events, resolve_scene_selector, scale_frames, shot_windows, spec_from_args,
 )
 
 
@@ -67,7 +67,7 @@ def main():
     pipeline, spec = spec_from_args(args)
     profiles = checked_motion_profiles(pipeline)
     if profiles is not None:
-        os.environ["RFM_PROFILES_PATH"] = str(profiles)
+        os.environ[motion_profiles_env(pipeline)] = str(profiles)
     timeline = json.loads(pipeline["paths"]["timeline"].read_text(encoding="utf-8"))
     events = resolve_events(pipeline, timeline)
     if events != timeline.get("events", {}):

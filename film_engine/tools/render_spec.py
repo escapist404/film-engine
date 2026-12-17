@@ -29,6 +29,11 @@ def find_project_config(start: Path | None = None) -> Path:
     )
 
 
+def motion_profiles_env(pipeline: dict) -> str:
+    """Return the environment variable name overriding motion_profiles for this project."""
+    return pipeline.get("audit", {}).get("motion_profiles_env", "MOTION_PROFILES_PATH")
+
+
 def checked_motion_profiles(pipeline: dict) -> Path | None:
     """Check the actual input used by Blender before starting or archiving a take."""
     path = pipeline["paths"].get("motion_profiles")
@@ -37,7 +42,7 @@ def checked_motion_profiles(pipeline: dict) -> Path | None:
         return None
     if path is None or not expected:
         raise ValueError("Set both paths.motion_profiles and audit.motion_profiles_sha256")
-    actual = Path(os.environ.get("RFM_PROFILES_PATH", path)).resolve()
+    actual = Path(os.environ.get(motion_profiles_env(pipeline), path)).resolve()
     if not actual.is_file() or hashlib.sha256(actual.read_bytes()).hexdigest() != expected:
         raise ValueError(f"Missing or mismatched robot motion profiles in {actual}")
     return actual
