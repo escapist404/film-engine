@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{BRAND}} · 对照审片</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1214;--panel:#171b1e;--line:#343c40;--dim:#a3aeb3;--ink:#f2f3ef;--tone:#91dfcc;--warm:#f4be80;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;margin:0}
+main{max-width:1780px;padding:0 clamp(14px,3vw,60px) 54px;margin:auto}
+a{color:var(--tone);text-underline-offset:4px;text-decoration-thickness:1px}a:not(:hover){text-decoration:none}
+button,select,input{font:inherit;color:inherit;accent-color:var(--tone)}button,select{background:var(--panel);cursor:pointer;border:1px solid var(--line);border-radius:5px;padding:.37em .79em;min-height:36px}
+button:hover,select:hover{border-color:var(--tone)}:focus-visible{outline:2px solid var(--tone);outline-offset:3px}
+header,.head,.bar,.cue,.links,.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.head,.top{justify-content:space-between}header{min-height:74px;padding:12px 0;border-bottom:1px solid var(--line)}
+h1,h2,h3,p,figure{margin:0}h1{font-weight:560;font-size:18px;letter-spacing:-.02em}h1 b{letter-spacing:.12em;margin-right:16px;font-size:19px}
+code,output,.n{font:14px/1.4 var(--mono);font-variant-numeric:tabular-nums}small,.muted,header code,footer{color:var(--dim);font-size:13px}
+.top{margin:22px 0 12px}h2{font-size:clamp(21px,2vw,29px);letter-spacing:-.025em;font-weight:600}
+#title{min-width:0}.views{display:grid;grid-template-columns:1fr 1fr;gap:14px}.views.single{grid-template-columns:1fr;max-width:1100px;margin:auto}.single figure:first-child{display:none}
+figure,.head small{min-width:0}#basis{display:block;margin:-4px 0 6px;line-height:1.5}#restart{font-weight:550}
+.head{padding:8px 0 10px;gap:6px}.head code{color:var(--warm)}.head label{display:flex;gap:12px;align-items:center}.head select{min-width:112px;font-size:14px}
+figure:last-child .head code{color:var(--tone)}video{display:block;width:100%;aspect-ratio:var(--aspect);object-fit:contain;background:#000;border-radius:3px}
+#timeline{display:block;width:100%;cursor:pointer;margin:18px 0 4px;height:22px}#chapters{display:flex;margin:0 0 16px;gap:3px}
+#chapters button{flex-basis:1px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:5px 1px;color:var(--dim);border:0;border-radius:2px;font-size:13px}
+#chapters .current,#chapters button:hover{color:var(--tone);background:#223f3a}.bar{gap:7px}.bar button,.bar select{font-size:14px}
+#play{color:#10231f;background:var(--tone);border-color:var(--tone);font-weight:630;min-width:71px}
+#time{margin:0 10px 0 4px;font-size:16px}#time span{color:var(--dim)}#event{margin-left:auto;max-width:39vw}
+.cue{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:18px 0 24px;padding:14px 0;align-items:baseline}
+.cue code{color:var(--tone)}#phrase{flex:1;min-width:225px;overflow-wrap:anywhere}
+#changes{margin:-12px 0 16px;color:var(--dim);font-size:14px}
+#changes summary{color:var(--tone);cursor:pointer;padding:5px 0}#changes p{margin:5px 0 10px}
+#jumps{gap:6px}#jumps button{font-size:13px;font-variant-numeric:tabular-nums}
+#alert{color:var(--warm)}#notes h2{font-size:20px}article{display:grid;grid-template-columns:minmax(220px,23%) 1fr minmax(245px,26%);gap:25px;padding:20px 0;border-bottom:1px solid var(--line)}
+article h3{font-size:17px;line-height:1.45;font-weight:600;margin:4px 0 10px}article p{max-width:62em}article .meta{color:var(--dim);font-size:14px}article .links{font-size:14px;gap:4px 15px;margin-top:8px}
+article .n{color:var(--tone)}article button{font-size:13px}footer{margin-top:20px;max-width:90em}#metrics{display:flex;gap:5px 26px;flex-wrap:wrap;margin-top:8px;font-size:14px;color:var(--dim)}#metrics strong{font:14px var(--mono);color:var(--ink);margin-left:6px}
+@media(max-width:950px){article{grid-template-columns:1fr 2fr}article>div:last-child{grid-column:1/-1}.views{gap:9px}#event{margin-left:0;max-width:100%}#chapters button{font-size:12px}.bar{gap:8px}}
+@media(max-width:650px){
+ .views{grid-template-columns:minmax(0,1fr);gap:8px}header{gap:4px;padding:9px 0;min-height:0}header small{display:none}header code{font-size:12px}
+ .top{margin:12px 0 10px;gap:7px}.top .links{gap:6px;font-size:13px}.top button{padding:6px 9px}h2{font-size:19px}#basis{font-size:12px}
+ .head{padding:4px 0;display:grid;grid-template-columns:auto minmax(0,1fr)}.head label{gap:7px}.head small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+ #timeline{margin-top:10px}#chapters{margin-bottom:8px}#chapters button{flex-grow:1!important;min-height:38px}
+ .bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.bar button,.bar select{min-height:40px;min-width:0;width:100%;max-width:100%}
+ #prev,#play,#next{grid-row:1}#time{grid-column:1/3;grid-row:2;margin:0}#speed{grid-column:3;grid-row:2}#event,#sound{grid-column:1/-1}
+ .cue{margin:12px 0 20px;gap:6px}.cue #phrase{min-width:100%;order:3}
+ article{grid-template-columns:minmax(0,1fr);gap:10px}#metrics{gap:2px 17px}#jumps button{width:100%;text-align:left}
+}
+</style>
+</head>
+<body>
+<main>
+<header><h1><b>{{BRAND}}</b>对照审片</h1><code id="spec"></code><small>空格播放与暂停　← → 逐帧　Shift + 方向键跳十帧</small></header>
+<section aria-labelledby="title">
+<div class="top"><h2 id="title">两版对照</h2><div class="links"><button id="restart">从头播放</button><button id="mode">单看 B</button><a id="open" target="_blank" rel="noopener">打开 B 版原片 ↗</a></div></div>
+<small id="basis">两版按相同帧号对照。分幕、动作和旁白时点可能不同，章节与事件按 B 版定位。</small>
+<div class="views" id="views">
+<figure><div class="head"><label><code>A</code><select id="left" aria-label="选择 A 版"></select></label><small id="la"></small></div><video id="a" preload="metadata" playsinline muted aria-label="A 版画面"></video></figure>
+<figure><div class="head"><label><code>B</code><select id="right" aria-label="选择 B 版"></select></label><small id="lb"></small></div><video id="b" preload="metadata" playsinline aria-label="B 版画面"></video></figure>
+</div>
+<div id="alert" role="status"></div>
+<input id="timeline" type="range" min="0" step="1" value="0" aria-label="全局帧号">
+<nav id="chapters" aria-label="按 B 版分幕定位"></nav>
+<div class="bar">
+<output id="time" aria-label="时码和帧号"></output>
+<button id="prev" aria-label="上一帧">−1 帧</button><button id="play">播放</button><button id="next" aria-label="下一帧">+1 帧</button>
+<select id="speed" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option><option value="1.5">1.5×</option></select>
+<select id="sound" aria-label="试听音轨"><option value="b">B 版声音</option><option value="a">A 版声音</option><option value="">静音</option></select>
+<audio id="solo" preload="metadata"></audio>
+<select id="event" aria-label="按 B 版动作定位"></select>
+</div>
+<div class="cue"><code id="marker"></code><span id="phrase"></span></div>
+<details id="changes" hidden>
+<summary id="changeTitle"></summary><p id="changeNote"></p>
+<div id="jumps" class="links"></div>
+</details>
+</section>
+<section id="notes" aria-label="分轮审查记录">
+<div class="top"><h2>分轮记录</h2><small>各轮独立审查，评分标准可能不同。</small></div>
+<div id="metrics"></div>
+<div id="list"></div>
+</section>
+<footer>按 B 版时钟定位。时间码末两位为帧，第一帧记为 F0。试听菜单可切换成片、拟音和旁白。单独试听使用各轮混音前的 WAV，响度有差异。浏览器播放可能出现短时解码偏差，暂停后两版对齐到同一帧。逐帧核对请查看各轮对照和误差表。</footer>
+</main>
+<script>
+'use strict';
+const {cuts,spec}=/*REVIEW_DATA*/;
+const [w,h,fps,total]=spec, $=id=>document.getElementById(id), A=$("a"), B=$("b"), videos=[A,B];
+const solo=$("solo"), tracks=new Map();
+let frame=0,playing=false,loopId=0,playSession=0,markerIndex=-2,actIndex=-1,events=[],acts=[];
+const timeAt=n=>n===0?0:(n+.34)/fps, pad=n=>String(n).padStart(2,"0");
+const tc=n=>[Math.floor(n/(60*fps)),Math.floor(n/fps)%60,n%fps].map(pad).join(":");
+const clip=n=>Math.max(0,Math.min(total-1,Math.round(n)));
+const add=(parent,tag,text,cls="")=>{const o=document.createElement(tag);o.textContent=text;o.className=cls;parent.append(o);return o};
+const link=(el,label,url)=>{let a=add(el,"a",label);a.href=url;a.target="_blank";a.rel="noopener"};
+const opt=(select,label,val)=>{let o=add(select,"option",label);o.value=val;return o};
+const latest=cuts.length-1;
+document.documentElement.style.setProperty("--aspect",w+"/"+h);
+$("spec").textContent=w+" × "+h+"　"+fps+" fps　"+(total/fps).toFixed(2)+" s　"+total.toLocaleString("en-US")+" 帧";
+$("timeline").max=total-1;
+cuts.forEach((cut,n)=>{opt($("left"),cut.label,n);if(n)opt($("right"),cut.label,n)});
+const short=["片头","意外接触","Y 形记录","检测","阶段恢复","在线救援","真机验证","插花"];
+function resize(){Array.from($("chapters").children).forEach((o,i)=>{let str=short[i]||"";o.textContent=i+(o.clientWidth>str.length*14+25?" "+str:"")})}
+window.addEventListener("resize",resize);
+function chapters(cut){
+ acts=cut.acts;actIndex=-1;events=cut.events;markerIndex=-2;
+ $("chapters").replaceChildren();
+ acts.forEach(([n,start,title])=>{
+   let o=add($("chapters"),"button",n+"");
+   o.style.flexGrow=(acts[n+1]?.[1]??total)-start;
+   o.title="B 版 · 第 "+n+" 幕　"+title+"　F"+start;
+   o.setAttribute("aria-label",o.title);o.onclick=()=>seek(start)
+ });
+ resize()
+}
+const keyActions={"a1.contact":"擦碰红瓶","a2.fork":"Y 形分支","a3.timely":"及时报警",
+ "a4.connect":"插头就位","a5.alarm":"误报中断","a6.real":"实机对照","a7.alarm":"花茎受阻"};
+function changes(l,r){
+ const cut=cuts[r],ref=cuts[l||r-1],group=$("changes"),jumps=$("jumps");
+ group.hidden=true;jumps.replaceChildren();
+ if(!ref.acts)return;
+ const jump=(label,from,to)=>{
+   if(!Number.isFinite(from)||clip(from)===clip(to))return;
+   const button=add(jumps,"button",label+"　F"+clip(from)+" → F"+clip(to));
+   button.title="按 B 版定位到 F"+clip(to);
+   button.onclick=()=>seek(to)
+ };
+ for(const [n,start] of cut.acts)jump("第 "+n+" 幕开始",ref.acts[n]?.[1],start);
+ const old=new Map(ref.events.map(([id,n])=>[id,n]));
+ for(const [id,n] of cut.events)if(keyActions[id])jump(keyActions[id],old.get(id),n);
+ const speech=c=>c.stats.takes+" 段、"+c.stats.word_count+" 词";
+ const different=speech(ref)!==speech(cut);
+ if(!different&&!jumps.childElementCount)return;
+ $("changeTitle").textContent=ref.label+" → "+cut.label+"　"+(different?"旁白与动作变化":"动作时点变化");
+ $("changeNote").textContent=(cut.voice_note||"")+(different?"旁白从 "+speech(ref)+"调整为 "+speech(cut)+"。":"")+
+   (jumps.childElementCount?"点击下方时点，两版一起跳至 B 版对应帧。":"");
+ group.hidden=false
+}
+function update(n){
+ frame=clip(n);$("timeline").value=frame;
+ $("time").innerHTML=tc(frame)+" <span>F"+frame+"</span>";
+ let active=acts.findLastIndex(v=>frame>=v[1]);
+ if(active!==actIndex){
+   actIndex=active;markerIndex=-2;$("title").textContent="第 "+active+" 幕　"+acts[active][2];
+   [...$("chapters").children].forEach((b,i)=>{b.classList.toggle("current",i===active);b.setAttribute("aria-current",String(i===active))})
+ }
+ let i=events.findLastIndex(v=>v[4]===active&&frame>=Math.round(v[1]));
+ if(i!==markerIndex){
+  markerIndex=i;let e=events[i];$("event").value=i;
+  $("marker").textContent=e?"F"+Number(e[1].toFixed(2))+" · "+e[0]:"F"+acts[active][1]+" · 第 "+active+" 幕";
+  $("phrase").textContent=e?(e[3]||(e[2]?"拟音 "+e[2]:"动作锚点")):acts[active][2]
+ }
+}
+function stop(){
+ playing=false;playSession++;cancelAnimationFrame(loopId);
+ solo.pause();videos.forEach(v=>v.pause());$("play").textContent="播放"
+}
+function seek(n){
+ stop();update(n);[...videos,solo].forEach(v=>{if(v.readyState>=1)v.currentTime=timeAt(frame)})
+}
+function trackMenu(l,r){
+ const menu=$("sound"),choice=menu.value;
+ tracks.clear();menu.replaceChildren();
+ for(const [key,item] of [["b",cuts[r]],["a",cuts[l]]]){
+  const label=key.toUpperCase()+" 版";
+  opt(menu,label+"声音",key);
+  for(const [code,name] of [["dialogue","旁白与拟音"],["foley","拟音"],["voice","旁白"]]){
+    if(!item[code])continue;
+    opt(menu,label+" · 只听"+name,key+code);tracks.set(key+code,item[code]);
+  }
+ }
+ opt(menu,"静音","");
+ menu.value=[...menu.options].some(o=>o.value===choice)?choice:"b";
+ sound()
+}
+function sound(){
+ const key=$("sound").value,path=tracks.get(key);
+ solo.pause();
+ videos.forEach(v=>{v.muted=key!==v.id});
+ if(!path)return;
+ if(solo.getAttribute("src")!==path){
+   solo.src=path;solo.load()
+ }
+ solo.currentTime=B.readyState>=1?B.currentTime:timeAt(frame);
+ solo.playbackRate=+$("speed").value;
+ if(playing){
+  const session=playSession;
+  solo.play().catch(e=>{
+    if(e.name!=="AbortError"&&session===playSession&&key===$("sound").value){
+      stop();$("alert").textContent="无法试听 "+path+"。请保留对应的 WAV 文件。"
+    }
+  })
+ }
+}
+function step(){
+ if(!playing)return;
+ const master=tracks.has($("sound").value)?solo:$("sound").value==="a"?A:B;
+ let n=Math.floor(master.currentTime*fps);
+ if(n!==frame)update(n);
+ if(master.ended||n>=total){seek(total-1);return}
+ if(!master.seeking&&master.readyState>=3){
+   // Leave the audible stream alone. Only bring muted pictures back into sync.
+   for(const v of videos)if(v!==master&&!v.seeking&&v.readyState>=2&&Math.abs(v.currentTime-master.currentTime)>1.5/fps){
+     v.currentTime=master.currentTime
+   }
+ }
+ loopId=requestAnimationFrame(step)
+}
+async function toggle(){
+ if(playing){seek(Math.floor(B.currentTime*fps));return}
+ if(frame>=total-1)seek(0);let session=++playSession;playing=true;$("play").textContent="暂停";sound();
+ try{await Promise.all(videos.map(v=>v.play()));if(playSession===session)step()}
+ catch(e){if(session===playSession){stop();$("alert").textContent="播放暂停。请检查两份本地 MP4 是否可用，再点击播放。"}}
+}
+function load(l,r,n){
+ stop();$("alert").textContent="";$("left").value=l;$("right").value=r;
+ if(l===r){l=0;$("left").value=0}
+ let cut=cuts[r];chapters(cut);changes(l,r);
+ $("open").href=cut.path;$("event").replaceChildren();
+ opt($("event"),"按 B 版事件定位",-1);
+ events.forEach(([id,f],i)=>opt($("event"),tc(clip(f))+"  "+id,i));
+ update(n);
+ videos.forEach((v,i)=>{
+  let item=cuts[i?r:l];$("l"+v.id).textContent=item.title;
+  v.onloadedmetadata=()=>{v.currentTime=timeAt(frame);v.playbackRate=+$("speed").value};
+  v.onerror=()=>{$("alert").textContent="无法载入 "+item.path+"。请在本地保留审片目录结构。"};
+  v.src=item.path;v.load()
+ });
+ trackMenu(l,r);
+ let st=cut.stats,levels=st.decoded_levels;$("metrics").replaceChildren();
+ const coverage=st.measured_phrases===undefined?{}:{"已核字幕和标题":st.measured_phrases+" / "+st.phrases,"文字稳定显示":st.verified_ink_frames+" 帧"};
+ for(let [label,value] of Object.entries({...coverage,"B 版旁白段数":st.takes,"动作和状态":st.events,"拟音层":st.foley_layers,"片中响度":levels.integrated_lufs+" LUFS","真峰值":levels.true_peak_dbtp+" dBTP"})){
+  add(add($("metrics"),"span",label),"strong",value)
+ }
+}
+for(let i=latest;i>0;i--){
+ let c=cuts[i],row=add($("list"),"article",""),col=add(row,"div","");
+ add(col,"span",c.label+"　"+c.score+" / 10","n");add(col,"h3",c.title);
+ add(col,"button","对照上一版").onclick=()=>{load(i-1,i,frame);$("views").scrollIntoView({block:"center"})};
+ let detail=add(row,"div","");add(detail,"p",c.summary);
+ let boards=add(detail,"div","","links");Object.entries(c.links).forEach(([k,v])=>link(boards,k,v));
+ let source=add(row,"div","");add(source,"code","SHA-256  "+c.hash.slice(0,12),"meta").title=c.hash;
+ let refs=add(source,"div","","links");link(refs,"成片 ↗",c.path);
+ Object.entries(c.reports).forEach(([k,v])=>link(refs,k,v))
+}
+$("prev").onclick=()=>seek(frame-1);$("next").onclick=()=>seek(frame+1);$("play").onclick=toggle;
+$("restart").onclick=()=>{seek(0);toggle()};
+$("timeline").oninput=e=>seek(+e.target.value);
+$("event").onchange=e=>{if(+e.target.value>=0)seek(events[+e.target.value][1])};
+$("sound").onchange=sound;$("speed").onchange=e=>[...videos,solo].forEach(v=>v.playbackRate=+e.target.value);
+$("mode").onclick=()=>{let single=$("views").classList.toggle("single");$("mode").textContent=single?"双屏对照":"单看 B";if(single){$("sound").value="b";sound()}};
+$("left").onchange=()=>load(+$("left").value,+$("right").value,frame);
+$("right").onchange=()=>load(+$("left").value,+$("right").value,frame);
+document.addEventListener("keydown",e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||e.target.matches("select,input"))return;
+ let s=e.shiftKey?10:1;
+ if(e.code==="Space"&&!e.target.matches("button,a")){e.preventDefault();toggle()}
+ else if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();seek(frame+(e.key==="ArrowRight"?s:-s))}
+});
+const anchor=cuts[latest].events.find(v=>v[0]==="a7.alarm");
+load(0,latest,anchor?Math.round(anchor[1]+.2*fps):0);
+</script>
+</body>
+</html>
