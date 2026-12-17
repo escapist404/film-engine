@@ -103,7 +103,13 @@ async function run() {
   const serveUrl = await bundle({
     entryPoint: path.resolve(animDir, 'src/index.ts'), symlinkPublicDir: true, publicDir,
     webpackOverride: (config) => ({
-      ...config, resolve: {...config.resolve, alias: {...config.resolve.alias, ...inputs}},
+      ...config,
+      resolve: {
+        ...config.resolve,
+        symlinks: false,
+        modules: [path.join(animDir, 'node_modules'), ...((config.resolve && config.resolve.modules) || ['node_modules'])],
+        alias: {...config.resolve.alias, ...inputs},
+      },
     }),
   });
   const traceCaptions = Boolean(pipeline.paths.edit);

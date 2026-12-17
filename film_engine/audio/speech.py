@@ -14,12 +14,15 @@ from scipy.io import wavfile
 from scipy.signal import resample_poly
 from scipy.special import softmax
 
+from film_engine.audio.timeline import display_tokens, is_cjk, token_key
+
 # A changed decoder or acoustic boundary rule invalidates timings, not the takes.
 ALIGNER_VERSION = "ctc-viterbi-energy-v2"
 CTC_SR = 16000
 CTC_STEP = 320 / CTC_SR
 
 TTS_BACKENDS: dict[str, Callable] = {}
+ALIGNER_BACKENDS: dict[str, Callable] = {}
 
 
 def register_tts_backend(name: str, fn: Callable) -> None:
@@ -27,12 +30,26 @@ def register_tts_backend(name: str, fn: Callable) -> None:
     TTS_BACKENDS[name] = fn
 
 
+def register_aligner_backend(name: str, fn: Callable) -> None:
+    """Register a pluggable speech alignment backend handler."""
+    ALIGNER_BACKENDS[name] = fn
+
+
 def aligner_id(aligner_cfg: dict | None = None) -> str:
     """Build the cache-key aligner identifier from the project's aligner config."""
-    model = (aligner_cfg or {}).get("model")
+    cfg = aligner_cfg or {}
+    backend = cfg.get("backend", "ctc-onnx")
+    model = cfg.get("model")
     if not model:
-        raise ValueError("Missing audio.aligner.model in pipeline spec")
-    return f"{model}/{ALIGNER_VERSION}"
+        if backend == "energy-proportional":
+            model = "energy-v1"
+        elif backend == "whisper":
+            model = "whisper"
+        else:
+            raise ValueError("Missing audio.aligner.model in pipeline spec")
+    if backend == "ctc-onnx":
+        return f"{model}/{ALIGNER_VERSION}"
+    return f"{model}/{backend}-{ALIGNER_VERSION}"
 
 
 @lru_cache(maxsize=2)
@@ -141,8 +158,8 @@ def _refine_edges(words, x, sr):
     return words
 
 
-def align(text, pcm, sr, models, *, aligner_cfg=None, overrides=None):
-    """Force-align the actual stored PCM. Return ordered tokens, even for repeats."""
+def _ctc_onnx_align(text, pcm, sr, models, *, aligner_cfg=None, overrides=None, lang="en"):
+    """Force-align English PCM using a CTC ONNX acoustic model + energy edge refinement."""
     cfg = aligner_cfg or {}
     model_name = cfg.get("model")
     if not model_name:
@@ -159,7 +176,7 @@ def align(text, pcm, sr, models, *, aligner_cfg=None, overrides=None):
     signal = (signal - signal.mean()) / np.sqrt(signal.var() + 1e-7)
     logits = recognizer.run(None, {"input_values": signal[None, :]})[0][0]
     labels, ranges = [], []
-    for token in text.split():
+    for token in display_tokens(text, lang):
         units = []
         for unit in _alignment_units(token, overrides=overrides):
             if labels:
@@ -180,13 +197,162 @@ def align(text, pcm, sr, models, *, aligner_cfg=None, overrides=None):
             spoken.append(dict(word=unit.lower(), start_s=float(hits[0])*CTC_STEP,
                                end_s=min(len(x)/sr, (float(hits[-1])+1)*CTC_STEP)))
         start, end = spoken[0]["start_s"], spoken[-1]["end_s"]
-        row = dict(word=token, key=re.sub("[^a-z0-9]", "", token.lower()),
+        row = dict(word=token, key=token_key(token, lang),
                    start_s=start, end_s=end, ctc_start_s=start, ctc_end_s=end,
                    ctc_char_score=round(float(np.mean(scores)), 4))
         if len(spoken) > 1:
             row["units"] = spoken
         result.append(row)
     return _refine_edges(result, x, sr)
+
+
+def _ctc_zh_onnx_align(text, pcm, sr, models, *, aligner_cfg=None, overrides=None, lang="zh"):
+    """Character-level CTC ONNX alignment for Chinese/CJK + embedded Latin tokens."""
+    cfg = aligner_cfg or {}
+    model_name = cfg.get("model")
+    if not model_name:
+        raise ValueError("Missing audio.aligner.model for ctc-zh-onnx")
+    recognizer, vocab = _recognizer(
+        models,
+        model_name,
+        cfg.get("onnx", "onnx/model_quantized.onnx"),
+        cfg.get("vocab", "vocab.json"),
+    )
+    blank = vocab.get("<pad>", vocab.get("<blk>", 0))
+    space_tok = vocab.get("|", vocab.get(" "))
+    x = pcm.astype(np.float64) / 32768
+    divisor = gcd(sr, CTC_SR)
+    signal = resample_poly(x, CTC_SR // divisor, sr // divisor).astype(np.float32)
+    signal = (signal - signal.mean()) / np.sqrt(signal.var() + 1e-7)
+    logits = recognizer.run(None, {"input_values": signal[None, :]})[0][0]
+    labels, spans = [], []
+    for token in display_tokens(text, lang):
+        key = token_key(token, lang)
+        chars = [c for c in ((overrides or {}).get(token, key) or key) if c in vocab]
+        if not chars:
+            chars = [c for c in token.upper() if c in vocab]
+        if not chars:
+            raise ValueError(f"Token {token!r} has no characters in CTC vocabulary")
+        if labels and space_tok is not None:
+            labels.append(space_tok)
+        first = len(labels)
+        labels.extend(vocab[c] for c in chars)
+        spans.append((token, key, first, len(labels) - 1))
+    path = _ctc_path(logits, labels, blank)
+    probs = softmax(logits, axis=1)
+    result = []
+    for token, key, first, last in spans:
+        hits = np.flatnonzero((path >= 2 * first + 1) & (path <= 2 * last + 1))
+        scores = [probs[path == 2 * i + 1, labels[i]].max() for i in range(first, last + 1)]
+        start_s = float(hits[0]) * CTC_STEP
+        end_s = min(len(x) / sr, (float(hits[-1]) + 1) * CTC_STEP)
+        result.append(dict(
+            word=token, key=key, start_s=start_s, end_s=end_s,
+            ctc_start_s=start_s, ctc_end_s=end_s,
+            ctc_char_score=round(float(np.mean(scores)), 4),
+        ))
+    return _refine_edges(result, x, sr)
+
+
+def _whisper_align(text, pcm, sr, models, *, aligner_cfg=None, overrides=None, lang="en"):
+    """Lazy Whisper word-timestamp alignment via faster-whisper or whisperx."""
+    try:
+        from faster_whisper import WhisperModel  # type: ignore
+    except ImportError as exc:
+        raise RuntimeError("whisper aligner backend requires 'faster-whisper' to be installed") from exc
+    cfg = aligner_cfg or {}
+    model_name = cfg.get("model", "base")
+    model = WhisperModel(str(models / model_name) if (models and (models / model_name).exists()) else model_name)
+    x = pcm.astype(np.float32) / 32768.0
+    divisor = gcd(sr, CTC_SR)
+    audio_16k = resample_poly(x, CTC_SR // divisor, sr // divisor).astype(np.float32)
+    segments, _ = model.transcribe(audio_16k, language=lang.split("-")[0], word_timestamps=True)
+    raw_words = [w for seg in segments for w in (seg.words or [])]
+    tokens = display_tokens(text, lang)
+    if not raw_words or len(raw_words) != len(tokens):
+        return _energy_proportional_align(text, pcm, sr, models, aligner_cfg=cfg, overrides=overrides, lang=lang)
+    result = []
+    for tok, rw in zip(tokens, raw_words):
+        a, b = float(rw.start), min(len(x) / sr, max(float(rw.end), float(rw.start) + 0.002))
+        result.append(dict(
+            word=tok, key=token_key(tok, lang), start_s=a, end_s=b,
+            ctc_start_s=a, ctc_end_s=b, ctc_char_score=round(float(getattr(rw, "probability", 1.0)), 4),
+        ))
+    return _refine_edges(result, pcm.astype(np.float64) / 32768.0, sr)
+
+
+def _energy_proportional_align(text, pcm, sr, models, *, aligner_cfg=None, overrides=None, lang="en"):
+    """Zero-model acoustic aligner mapping voiced energy span proportionally across tokens."""
+    tokens = display_tokens(text, lang)
+    if not tokens:
+        raise ValueError("Cannot align empty transcript")
+    x = pcm.astype(np.float64) / 32768.0
+    total_s = len(x) / sr
+    hop = max(1, round(0.005 * sr))
+    trimmed = x[: len(x) // hop * hop]
+    if len(trimmed):
+        energy = np.sqrt(np.mean(trimmed.reshape(-1, hop) ** 2, axis=1))
+        times = np.arange(len(energy)) * hop / sr
+        voiced = energy > 10 ** (-46 / 20)
+    else:
+        voiced = np.array([], dtype=bool)
+    if np.any(voiced):
+        v_start = float(times[voiced][0])
+        v_end = min(total_s, float(times[voiced][-1] + hop / sr))
+    else:
+        v_start, v_end = 0.0, total_s
+    if v_end <= v_start:
+        v_start, v_end = 0.0, total_s
+
+    weights: list[float] = []
+    cjk = is_cjk(lang)
+    for tok in tokens:
+        if cjk:
+            k = token_key(tok, lang)
+            weights.append(float(max(1, len(k) or len(tok))))
+        else:
+            try:
+                weights.append(float(max(1, sum(len(u) for u in _alignment_units(tok, overrides=overrides)))))
+            except ValueError:
+                weights.append(float(max(1, len(tok))))
+    total_w = sum(weights)
+    span = max(0.002 * len(tokens), v_end - v_start)
+    v_end = min(total_s, v_start + span)
+    v_start = max(0.0, v_end - span)
+
+    cursor = v_start
+    result = []
+    for idx, (tok, w) in enumerate(zip(tokens, weights)):
+        dur = (v_end - v_start) * (w / total_w)
+        end_s = v_end if idx == len(tokens) - 1 else min(v_end, cursor + dur)
+        end_s = max(cursor + 1e-4, end_s)
+        result.append(dict(
+            word=tok,
+            key=token_key(tok, lang),
+            start_s=round(cursor, 6),
+            end_s=round(end_s, 6),
+            ctc_start_s=round(cursor, 6),
+            ctc_end_s=round(end_s, 6),
+            ctc_char_score=1.0,
+        ))
+        cursor = end_s
+    return result
+
+
+register_aligner_backend("ctc-onnx", _ctc_onnx_align)
+register_aligner_backend("ctc-zh-onnx", _ctc_zh_onnx_align)
+register_aligner_backend("whisper", _whisper_align)
+register_aligner_backend("energy-proportional", _energy_proportional_align)
+
+
+def align(text, pcm, sr, models=None, *, aligner_cfg=None, overrides=None, lang="en"):
+    """Dispatch word/character forced alignment to the configured backend."""
+    backend = (aligner_cfg or {}).get("backend", "ctc-onnx")
+    if backend not in ALIGNER_BACKENDS:
+        raise ValueError(f"Unsupported or unregistered aligner backend {backend!r}")
+    return ALIGNER_BACKENDS[backend](
+        text, pcm, sr, models, aligner_cfg=aligner_cfg, overrides=overrides, lang=lang
+    )
 
 
 def _supertonic_synthesize(spoken, voice, lang, speed, dest, models, sr, tts_cfg):

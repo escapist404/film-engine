@@ -10,7 +10,7 @@ import re
 import subprocess
 from typing import NamedTuple
 
-from film_engine.audio.timeline import script_hash, subtitles
+from film_engine.audio.timeline import display_tokens, script_hash, subtitles
 from film_engine.tools.render_spec import motion_knots, motion_time, resolve_events, shot_windows
 
 
@@ -49,7 +49,7 @@ def checked_timeline(pipeline):
             take = data["voice"][key]
             if key in ids[:-1] or take["sceneStart"] != scene["start_frame"]:
                 raise ValueError(f"Mismatched cue {key}")
-            if [t["word"] for t in take["tokens"]] != cue["text"].split():
+            if [t["word"] for t in take["tokens"]] != display_tokens(cue["text"], script.get("lang", "en")):
                 raise ValueError(f"{key} lost a repeated word or a marker")
             for token in take["tokens"]:
                 lo, hi = token["start_frame"], token["end_frame"]

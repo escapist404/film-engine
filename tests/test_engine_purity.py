@@ -19,6 +19,7 @@ FORBIDDEN_PATTERNS = (
     re.compile(r"RFM_PROFILES_PATH"),
     re.compile(r"lab_finish"),
     re.compile(r"\bFranka\b"),
+    re.compile(r"a4\.timely"),
 )
 
 
@@ -26,7 +27,7 @@ class EnginePurityTests(unittest.TestCase):
     def test_no_project_specific_strings_or_imports(self):
         hits: list[str] = []
         for path in sorted(ENGINE_DIR.rglob("*")):
-            if not path.is_file() or "__pycache__" in path.parts or path.suffix not in (".py", ".cjs", ".html"):
+            if not path.is_file() or "__pycache__" in path.parts or path.suffix not in (".py", ".cjs", ".html", ".ts", ".tsx"):
                 continue
             text = path.read_text(encoding="utf-8")
             for lineno, line in enumerate(text.splitlines(), 1):

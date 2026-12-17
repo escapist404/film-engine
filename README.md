@@ -1,11 +1,11 @@
 # film-engine
 
-Project-agnostic **Film-as-Code** compiler and verification engine. Given a project workspace with declarative `spec/*.json`, `sources/`, and project-specific Blender/Remotion scenes, `film-engine` compiles a single editorial clock across:
+Project-agnostic **Film-as-Code** compiler, shared Remotion toolkit, and verification engine. Given a project workspace with declarative `spec/*.json`, `sources/`, and project-specific Blender/Remotion scenes, `film-engine` compiles a single editorial clock across:
 
-- **Audio & Foley** (`film_engine.audio`): take splicing, Wav2Vec2 CTC word alignment, telemetry-fitted servo noise, Foley synthesis, and EBU R128 loudness mastering.
-- **Blender Cycles Orchestration** (`film_engine.blender`): retimed scene clock, centered exposure sampling, multi-camera switching, motion telemetry capture, and restartable multi-GPU rendering.
-- **Remotion Compositor Runner** (`film_engine.remotion`): manifest-aliased headless bundling and frame-range rendering.
-- **Verification & Asset Guard** (`film_engine.tools`): 5-tier asset boundary verification, caption/ink auditing, matched-filter Foley auditing, storyboard generation, and A/B review boards.
+- **Audio & Multilingual Alignment** (`film_engine.audio`): take splicing, pluggable speech alignment (`ctc-onnx`, `ctc-zh-onnx`, `whisper`, `energy-proportional`), pluggable TTS backends, telemetry-fitted servo noise, Foley synthesis, and EBU R128 loudness mastering.
+- **Blender Cycles Orchestration** (`film_engine.blender`): retimed scene clock, centered exposure sampling, multi-camera switching, motion telemetry capture, declarative `post_build` hooks, and restartable multi-GPU rendering.
+- **Remotion Compositor & Shared UI** (`@film-engine/remotion` under `film_engine/remotion/`): `createClock`, `createRenderContext`, `createTiming`, `createOverlays`, `createFilmRoot`, plus manifest-aliased headless `master.cjs` runner.
+- **Scaffolding, Verification & Asset Guard** (`film_engine.tools`): `film-engine init` project generator, 5-tier asset boundary verification, caption/ink auditing, matched-filter Foley auditing, storyboard generation, and A/B review boards.
 
 ## Install
 
@@ -15,13 +15,12 @@ pip install -e .
 
 ## CLI
 
-Run inside any compatible film project directory (auto-discovers `spec/pipeline.json` or `pipeline.json` from CWD or `FILM_CONFIG`):
-
 ```bash
-film-engine check
-film-engine verify --include-toolchains
-film-engine audit
-film-engine storyboard
-film-engine voice
-film-engine mix
+film-engine init my-film --lang en --git   # scaffold a new 5-layer project (supports en / zh)
+film-engine check                          # manifest + storyboard + timeline consistency
+film-engine verify --include-toolchains    # 5-tier asset boundary & SHA-256 checks
+film-engine audit                          # disk usage per tier
+film-engine storyboard                     # generate docs/storyboard.md
+film-engine voice                          # align takes & build cueTimeline.json
+film-engine mix                            # mix bed + voice + Foley
 ```

@@ -24,7 +24,7 @@ def process_clip(
     pronunciations=None, alignment_overrides=None, aligner_cfg=None, tts_cfg=None,
 ):
     """Keep the prior take cache. Never use a first-occurrence dictionary for CTC."""
-    cache, models = paths["audio_cache"], paths["audio_models"]
+    cache, models = paths["audio_cache"], paths.get("audio_models")
     cache.mkdir(parents=True, exist_ok=True)
     text = cue["text"]
     if "recording_sha256" in cue:
@@ -55,7 +55,8 @@ def process_clip(
     expected_aligner = aligner_id(aligner_cfg)
     if (timing.get("aligner"), timing.get("waveHash"), timing.get("text")) != (expected_aligner, digest, text):
         timing = {"aligner": expected_aligner, "waveHash": digest, "text": text,
-                  "words": align(text, pcm, sr, models, aligner_cfg=aligner_cfg, overrides=alignment_overrides)}
+                  "words": align(text, pcm, sr, models, aligner_cfg=aligner_cfg,
+                                 overrides=alignment_overrides, lang=script.get("lang", "en"))}
         meta.write_text(json.dumps(timing, indent=2, ensure_ascii=False))
     return pcm, timing
 

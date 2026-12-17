@@ -6,6 +6,7 @@ import runpy
 import sys
 
 COMMANDS: dict[str, tuple[str, list[str]]] = {
+    "init": ("film_engine.tools.scaffold", []),
     "verify": ("film_engine.tools.assets", ["verify"]),
     "audit": ("film_engine.tools.assets", ["audit"]),
     "clean": ("film_engine.tools.assets", ["clean"]),

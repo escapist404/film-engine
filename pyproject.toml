@@ -18,4 +18,4 @@ packages = ["film_engine", "film_engine.audio", "film_engine.blender", "film_eng
 
 [tool.setuptools.package-data]
 "film_engine.tools" = ["review_player.html"]
-"film_engine" = ["remotion/*.cjs"]
+"film_engine" = ["remotion/*.cjs", "remotion/package.json", "remotion/src/*"]
